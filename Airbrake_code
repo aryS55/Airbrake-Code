@@ -54,19 +54,6 @@ float smoothAltitude(float rawAlt) {
   return altSum / ALT_BUFFER_SIZE;
 }
 
-// ============================================================
-// SERVO LAG COMPENSATION
-// Instead of simulating the servo ramp INSIDE the apogee predictor
-// (expensive nested loop, risky on a Nano), we cheaply dead-reckon
-// the rocket's state forward by the servo's typical lag time using
-// basic kinematics (one multiply-add, no loop), then predict from
-// THAT projected state. This makes the controller command the next
-// angle a bit early, roughly compensating for servo travel time.
-// Tune SERVO_LAG_S to whatever you measure from the actualAngle_deg
-// log column vs targetAngle_deg (time to settle after a command).
-// ============================================================
-const float SERVO_LAG_S = 0.35;   // seconds, tune from flight/bench data
-
 int lastAngleIndex = 0;   // tracks last commanded angle index for fast local search
 
 const int EEPROM_APOGEE_ADDR = 0;
@@ -426,15 +413,7 @@ void loop() {
 
     // Only during coast phase (matches MATLAB controller logic)
     if (vel > 0 && acc < 0) {
-      // Cheap dead-reckon forward by the servo's lag time (no loop --
-      // just kinematics) so the controller commands the angle it will
-      // NEED once the servo actually gets there, not the angle needed
-      // right now. This is the "lead time" compensation for servo lag.
-      float projectedAlt = cAlt + vel * SERVO_LAG_S + 0.5 * acc * SERVO_LAG_S * SERVO_LAG_S;
-      float projectedVel = vel + acc * SERVO_LAG_S;
-      if (projectedVel < 0) projectedVel = 0;   // don't project past apogee
-
-      targetFinAngle = chooseFinAngle(projectedAlt, projectedVel, predApogee);
+      targetFinAngle = chooseFinAngle(cAlt, vel, predApogee);
 
       if (targetFinAngle > 0) {
         finsDeployed = true;
