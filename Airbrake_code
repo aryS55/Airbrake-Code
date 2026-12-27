@@ -69,7 +69,7 @@ const float rho            = 1.225;        // kg/m^3
 const float g              = 9.81;         // m/s^2
 
 // ============================================================
-// FIN LOOKUP TABLE (from AirbrakeSimulation.m, single-fin Cd/Area, *2.5 scale factor baked in)
+// FIN LOOKUP TABLE (from AirbrakeSimulation.m, single-fin Cd/Area)
 // Stored in PROGMEM (flash) instead of RAM -- these never change during
 // flight, and RAM is the scarce resource on a Nano. Access via
 // pgm_read_float(&tableName[i]) instead of tableName[i].
@@ -80,30 +80,20 @@ const float finCd[NUM_ANGLES]     PROGMEM = {0, 0.123, 0.249, 0.333, 0.393, 0.44
 const float finArea[NUM_ANGLES]   PROGMEM = {
   0.0,
   0.0000645,
-  0.000129,
+  0.000129032,
   0.000193548,
   0.000251612,
   0.000309677,
-  0.000412902,
+  0.00036129,
   0.000412902,
   0.000438709,
-  0.000438709 // Added padding to match 10 elements
+  0.000458064
 };
 
 // Small helper accessors so the rest of the code doesn't need pgm_read_float() everywhere
 inline float getFinAngle(int i) { return pgm_read_float(&finAngles[i]); }
 inline float getFinCd(int i)    { return pgm_read_float(&finCd[i]); }
 inline float getFinArea(int i)  { return pgm_read_float(&finArea[i]); }
-
-// ============================================================
-// MG90S SERVO MODEL (from AirbrakeSimulation.m)
-// The servo does NOT snap to the commanded angle -- it takes time,
-// and aero load on the fins slows it further. This models that lag
-// so currentFinAngle (the REAL physical position) trails targetFinAngle.
-// ============================================================
-const float servoMaxSpeed_noload = 600.0;   // deg/s, no-load MG90S speed
-const float servoStallTorque     = 0.176;   // N-m
-const float finChord             = 0.015;   // m, hinge-to-center-of-pressure distance
 
 // ============================================================
 // SERVO ANGLE <-> FIN ANGLE MAPPING
@@ -137,52 +127,11 @@ inline int finAngleToServo(float finAngle) {
   return 0;
 }
 
-float currentFinAngle = 0;   // actual physical fin position (starts stowed)
+float currentFinAngle = 0;   // last commanded fin angle (starts stowed)
 
-// Linear interpolation of Cd/Area for the current (possibly in-between) fin angle
-void interpolateFinProps(float angle, float &cdOut, float &areaOut) {
-  if (angle <= getFinAngle(0)) {
-    cdOut = getFinCd(0); areaOut = getFinArea(0); return;
-  }
-  if (angle >= getFinAngle(NUM_ANGLES - 1)) {
-    cdOut = getFinCd(NUM_ANGLES - 1); areaOut = getFinArea(NUM_ANGLES - 1); return;
-  }
-  for (int k = 0; k < NUM_ANGLES - 1; k++) {
-    if (angle >= getFinAngle(k) && angle <= getFinAngle(k + 1)) {
-      float frac = (angle - getFinAngle(k)) / (getFinAngle(k + 1) - getFinAngle(k));
-      cdOut   = getFinCd(k)   + frac * (getFinCd(k + 1)   - getFinCd(k));
-      areaOut = getFinArea(k) + frac * (getFinArea(k + 1) - getFinArea(k));
-      return;
-    }
-  }
-  cdOut = 0; areaOut = 0;
-}
-
-// Moves currentFinAngle toward targetFinAngle by one timestep, derating servo
-// speed based on the aero hinge torque on a single flap (same model as MATLAB).
-void actuateServo(float targetFinAngle, float velocity) {
-  float c_d_current, area_current;
-  interpolateFinProps(currentFinAngle, c_d_current, area_current);
-
-  float singleFlapDrag = 0.5 * rho * velocity * velocity * c_d_current * area_current;
-  float hingeTorque = singleFlapDrag * finChord;
-
-  float actualServoSpeed;
-  if (hingeTorque < servoStallTorque) {
-    actualServoSpeed = servoMaxSpeed_noload * (1.0 - (hingeTorque / servoStallTorque));
-  } else {
-    actualServoSpeed = 0;   // aero load has stalled the servo
-  }
-
-  float angleError = targetFinAngle - currentFinAngle;
-  float maxDegreesThisStep = actualServoSpeed * dt;
-
-  if (abs(angleError) <= maxDegreesThisStep) {
-    currentFinAngle = targetFinAngle;
-  } else {
-    currentFinAngle += (angleError > 0 ? 1 : -1) * maxDegreesThisStep;
-  }
-
+// Sends the servo straight to the target fin angle
+void actuateServo(float targetFinAngle) {
+  currentFinAngle = targetFinAngle;
   airbrakeServo.write(finAngleToServo(currentFinAngle));
 }
 
@@ -432,12 +381,12 @@ void loop() {
       }
     }
 
-    // Physically move the servo toward targetFinAngle, respecting speed/torque lag
-    actuateServo(targetFinAngle, vel);
+    // Command the servo to targetFinAngle
+    actuateServo(targetFinAngle);
   }
 
   // --- Log every step: time, altitude, velocity, acceleration, deploy status,
-  //     commanded angle, ACTUAL physical angle (accounts for ~0.5s servo lag),
+  //     commanded angle, last servo command angle,
   //     predicted apogee, and the moment each new deployment command was issued ---
   logRow(missionTime, rawAlt, cAlt, vel, acc, deployedThisStep, targetFinAngle, currentFinAngle, predApogee, deployTimeThisStep);
 
