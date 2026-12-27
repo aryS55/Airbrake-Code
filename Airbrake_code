@@ -79,15 +79,15 @@ const float finAngles[NUM_ANGLES] PROGMEM = {0, 5, 10, 15, 20, 25, 30, 35, 40, 4
 const float finCd[NUM_ANGLES]     PROGMEM = {0, 0.123, 0.249, 0.333, 0.393, 0.443, 0.492, 0.554, 0.625, .655};
 const float finArea[NUM_ANGLES]   PROGMEM = {
   0.0,
-  0.0000645   * 2.5,
-  0.000129    * 2.5,
-  0.000193548 * 2.5,
-  0.000251612 * 2.5,
-  0.000309677 * 2.5,
-  0.000412902 * 2.5,
-  0.000412902 * 2.5,
-  0.000438709 * 2.5,
-  0.000438709 * 2.5 // Added padding to match 10 elements
+  0.0000645,
+  0.000129,
+  0.000193548,
+  0.000251612,
+  0.000309677,
+  0.000412902,
+  0.000412902,
+  0.000438709,
+  0.000438709 // Added padding to match 10 elements
 };
 
 // Small helper accessors so the rest of the code doesn't need pgm_read_float() everywhere
