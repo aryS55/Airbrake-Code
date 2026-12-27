@@ -54,8 +54,7 @@ The Arduino sketch (`Airbrake_code_final1.ino`) mirrors the simulation's control
 ### Arduino Firmware
 1. Install the required libraries: `Adafruit_BMP280`, `Servo`, `EEPROM` (built-in), `Wire` (built-in).
 2. Wire the BMP280 (I2C, address `0x76`) and a servo signal wire to pin 9.
-3. Flash `Airbrake_code_final1.ino` to your flight computer.
-4. Update `targetApogee` and the `mapApogeeToServo` mapping to match your rocket's characterized performance from the MATLAB simulation and Cd/area data.
+3. Update rocket and motor values to Airbrake_code. 
 
 ## Hardware
 
