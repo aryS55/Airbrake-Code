@@ -8,7 +8,7 @@ Three servo-driven drag fins that open during coast to hold a model rocket to a 
 
 | Path | Description |
 |---|---|
-| `Airbrake_code/Airbrake_code.ino` | Flight controller |
+| `Airbrake_code` | Flight controller |
 | `MATLABTesting/AirbrakeSimulation.m` | Closed-loop airbrake simulation |
 | `MATLABTesting/NoAirbrakeTest.m` | Baseline flight without airbrakes |
 | `MATLABTesting/predictedApogeeFunction.m` | Apogee prediction by forward integration |
